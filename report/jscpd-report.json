@@ -1,0 +1,129 @@
+{
+  "duplicates": [
+    {
+      "firstFile": {
+        "end": 11,
+        "endLoc": {
+          "column": 41,
+          "line": 11,
+          "position": 508
+        },
+        "name": "scripts/adversarial_eval.py",
+        "start": 4,
+        "startLoc": {
+          "column": 14,
+          "line": 4,
+          "position": 215
+        }
+      },
+      "format": "python",
+      "fragment": "import asyncio, sys\nfrom pathlib import Path\nsys.path.insert(0, str(Path(__file__).resolve().parents[1]))\nfrom dotenv import load_dotenv\nload_dotenv(Path(__file__).resolve().parents[1] / \".env\")\nfrom app.llm import GeminiLLM\nfrom app.mcp_client import MCPToolRunner\nfrom app.orchestrator import Orchestrator",
+      "lines": 8,
+      "secondFile": {
+        "end": 10,
+        "endLoc": {
+          "column": 41,
+          "line": 10,
+          "position": 435
+        },
+        "name": "scripts/demo.py",
+        "start": 3,
+        "startLoc": {
+          "column": 20,
+          "line": 3,
+          "position": 142
+        }
+      },
+      "tokens": 71
+    }
+  ],
+  "statistics": {
+    "detectionDate": "2026-09-07T11:54:29.775Z",
+    "formats": {
+      "bash": {
+        "clones": 0,
+        "duplicatedLines": 0,
+        "duplicatedTokens": 0,
+        "lines": 673,
+        "newClones": 0,
+        "newDuplicatedLines": 0,
+        "percentage": 0.0,
+        "percentageTokens": 0.0,
+        "sources": 10,
+        "tokens": 2462
+      },
+      "markdown": {
+        "clones": 0,
+        "duplicatedLines": 0,
+        "duplicatedTokens": 0,
+        "lines": 50,
+        "newClones": 0,
+        "newDuplicatedLines": 0,
+        "percentage": 0.0,
+        "percentageTokens": 0.0,
+        "sources": 1,
+        "tokens": 3714
+      },
+      "perl": {
+        "clones": 0,
+        "duplicatedLines": 0,
+        "duplicatedTokens": 0,
+        "lines": 174,
+        "newClones": 0,
+        "newDuplicatedLines": 0,
+        "percentage": 0.0,
+        "percentageTokens": 0.0,
+        "sources": 1,
+        "tokens": 696
+      },
+      "python": {
+        "clones": 1,
+        "duplicatedLines": 7,
+        "duplicatedTokens": 71,
+        "lines": 1617,
+        "newClones": 0,
+        "newDuplicatedLines": 0,
+        "percentage": 0.4329004329004329,
+        "percentageTokens": 0.5084138918725385,
+        "sources": 16,
+        "tokens": 13965
+      },
+      "text": {
+        "clones": 0,
+        "duplicatedLines": 0,
+        "duplicatedTokens": 0,
+        "lines": 15,
+        "newClones": 0,
+        "newDuplicatedLines": 0,
+        "percentage": 0.0,
+        "percentageTokens": 0.0,
+        "sources": 1,
+        "tokens": 143
+      },
+      "txt": {
+        "clones": 0,
+        "duplicatedLines": 0,
+        "duplicatedTokens": 0,
+        "lines": 12,
+        "newClones": 0,
+        "newDuplicatedLines": 0,
+        "percentage": 0.0,
+        "percentageTokens": 0.0,
+        "sources": 1,
+        "tokens": 55
+      }
+    },
+    "total": {
+      "clones": 1,
+      "duplicatedLines": 7,
+      "duplicatedTokens": 71,
+      "lines": 2541,
+      "newClones": 0,
+      "newDuplicatedLines": 0,
+      "percentage": 0.27548209366391185,
+      "percentageTokens": 0.33753268362253386,
+      "sources": 30,
+      "tokens": 21035
+    }
+  }
+}
