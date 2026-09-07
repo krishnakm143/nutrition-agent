@@ -36,7 +36,6 @@ class MealAnalysis(BaseModel):
     estimated_calories: int = Field(ge=0, le=20000)
     macronutrients: Macronutrients
     health_observations: list[str] = Field(default_factory=list)
-    
 
 
 class RetrievedDoc(BaseModel):
