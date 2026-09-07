@@ -5,3 +5,4 @@ __pycache__/
 data/chroma/
 data/traces/*.jsonl
 .pytest_cache/
+scratch/
