@@ -48,15 +48,29 @@ class GeminiLLM:
 
     def __init__(self, api_key: str | None = None, model: str | None = None, timeout_s: float = 25.0,
                  max_attempts: int = 3, thinking_budget: int = 0):
-        self.api_key = api_key or os.getenv("GEMINI_API_KEY", "")
-        if not self.api_key:
+        # Primary key + optional fallbacks (GEMINI_API_KEYS="k1,k2"): a 429 quota
+        # error on one key fails over to the next instead of failing the turn.
+        keys = [k.strip() for k in (api_key or os.getenv("GEMINI_API_KEY", "")).split(",") if k.strip()]
+        keys += [k.strip() for k in os.getenv("GEMINI_API_KEYS", "").split(",") if k.strip() and k.strip() not in keys]
+        if not keys:
             raise LLMError("GEMINI_API_KEY is not set")
+        self.keys = keys
+        self.api_key = keys[0]
+        self._key_index = 0
         self.model = model or DEFAULT_MODEL
         self.timeout_s = timeout_s
         self.max_attempts = max_attempts
         self.thinking_budget = thinking_budget
         self._client = httpx.AsyncClient(base_url=GEMINI_BASE, timeout=httpx.Timeout(timeout_s, connect=5.0),
-                                         headers={"x-goog-api-key": self.api_key, "Content-Type": "application/json"})
+                                         headers={"Content-Type": "application/json"})
+
+    def _rotate_key(self) -> bool:
+        if self._key_index + 1 >= len(self.keys):
+            return False
+        self._key_index += 1
+        self.api_key = self.keys[self._key_index]
+        logger.warning("Gemini quota hit — switching to fallback API key #%d", self._key_index + 1)
+        return True
 
     async def aclose(self) -> None:
         await self._client.aclose()
@@ -76,7 +90,8 @@ class GeminiLLM:
         for attempt in range(1, self.max_attempts + 1):
             t0 = time.perf_counter()
             try:
-                resp = await self._client.post(f"/v1beta/models/{self.model}:generateContent", json=payload)
+                resp = await self._client.post(f"/v1beta/models/{self.model}:generateContent", json=payload,
+                                               headers={"x-goog-api-key": self.api_key})
             except (httpx.TimeoutException, httpx.TransportError) as e:
                 last = LLMError(f"{purpose}: transport error: {e}", retryable=True)
                 logger.warning("LLM %s attempt %d transport error: %s", purpose, attempt, e)
@@ -96,6 +111,8 @@ class GeminiLLM:
             logger.warning("LLM %s attempt %d failed: %s", purpose, attempt, last)
             if not retryable:
                 break
+            if resp.status_code == 429 and self._rotate_key():
+                continue                                   # same attempt budget, different key
             await asyncio.sleep(0.8 * attempt)
         raise last or LLMError(f"{purpose}: unknown failure")
 
