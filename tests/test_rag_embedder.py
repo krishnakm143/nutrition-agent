@@ -29,6 +29,7 @@ def test_dynamic_padding_matches_stock_embeddings():
 def test_embedder_reuses_one_onnx_session():
     from app.rag import MiniLMEmbedder
     e = MiniLMEmbedder()
+    assert e._ready is False                     # constructing it touches no model file (fresh machines download on first call)
     e(["a"])
     session = e._onnx.model
     e(["b", "c"])

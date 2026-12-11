@@ -63,13 +63,24 @@ class MiniLMEmbedder:
     def __init__(self, dynamic_padding: bool = True) -> None:
         from chromadb.utils.embedding_functions.onnx_mini_lm_l6_v2 import ONNXMiniLM_L6_V2
         self._onnx = ONNXMiniLM_L6_V2()
-        if dynamic_padding:
-            self._onnx.tokenizer.enable_padding(pad_id=0, pad_token="[PAD]")   # pad to the batch's longest input
+        self._dynamic_padding = dynamic_padding
+        self._ready = False
+
+    def _ensure_ready(self) -> None:
+        # the first real call downloads the model if needed (the tokenizer file does not exist before that),
+        # then padding is switched from fixed 256 tokens to the batch's longest input
+        if self._ready:
+            return
+        self._onnx(["warm-up"])
+        if self._dynamic_padding:
+            self._onnx.tokenizer.enable_padding(pad_id=0, pad_token="[PAD]")
+        self._ready = True
 
     def name(self) -> str:
         return "minilm"
 
     def __call__(self, input):  # noqa: A002 - chromadb's signature
+        self._ensure_ready()
         # chromadb tokenises each text on its own, so with dynamic padding each forward pass takes one text
         # (queries are always one text; indexing the 12-document corpus once is cheap)
         return [list(map(float, self._onnx([t])[0])) for t in input]
