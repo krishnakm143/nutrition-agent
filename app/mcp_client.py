@@ -120,6 +120,9 @@ class MCPToolRunner:
             return ToolCallRecord(server=server, tool=tool, arguments=arguments, ok=ok, output=output, tool_error=err,
                                   attempts=attempts, latency_ms=int((time.perf_counter() - t0) * 1000))
 
+        if server not in self.servers:
+            return record(False, err=ToolError(tool=tool, code="unknown_server", message=f"unknown MCP server '{server}'"))
+
         for attempt in range(1, self.max_attempts + 1):
             attempts = attempt
             session: ClientSession | None = None
@@ -129,8 +132,6 @@ class MCPToolRunner:
             except asyncio.TimeoutError:
                 last_err = ToolError(tool=tool, code="timeout", message=f"no response within {self.timeout_s}s", retryable=True)
                 await self._drop(server, session)
-            except KeyError as e:
-                return record(False, err=ToolError(tool=tool, code="unknown_server", message=str(e)[:200]))
             except Exception as e:  # noqa: BLE001 - transport / start-up failure of the server process
                 last_err = ToolError(tool=tool, code="transport", message=f"{type(e).__name__}: {str(e)[:200]}", retryable=True)
                 await self._drop(server, session)

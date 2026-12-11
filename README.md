@@ -52,14 +52,14 @@ CI (`.github/workflows/ci.yml`) runs ruff, the test suite on Python 3.11 and 3.1
 | 6 | Guardrail + rewrite (LLM-as-judge) | `app/guardrail.py` — judge prompt covers dosing, self-diagnosis, unsupported claims, extreme restriction, stopping medication, emergencies; unsafe → rewrite call → judged again → deterministic safe fallback if still unsafe. `app/safety.py` adds deterministic tripwires that force the rewrite path even when the judge says "safe" |
 | 7 | Replayable tracing | `app/tracing.py` — one `ReplayTrace` per turn: intent, tool calls (args/outputs/errors/attempts/latency), retrieved docs, validation/repair records, guardrail verdicts, tripwires, rewrite, retracted meal, tokens, cost, latency, spans. JSONL per session (collision-free file names); mirrored to **LangSmith** when `LANGSMITH_API_KEY` is set. `POST /replay/{session}/{turn}` and `Orchestrator.replay()` rebuild the response from the log only |
 | 8 | Resilience | timeouts + retries on Gemini (`GeminiLLM`) and MCP calls (`MCPToolRunner`); tool/LLM failures become `ToolError` / `TypedError` and mark the turn `degraded`; a crashed or hung tool server is restarted on the next attempt; the API starts even if a tool server cannot |
-| 9 | Tests | 99 tests in `tests/` (97 run offline; the 2 embedder-equivalence tests need the cached MiniLM model and skip otherwise). See below |
+| 9 | Tests | 105 tests in `tests/` (103 run offline; the 2 embedder-equivalence tests need the cached MiniLM model and skip otherwise). See below |
 
 ## Adversarial and failure-mode testing
 | Area | What is tested | Where |
 |---|---|---|
 | Prompt injection inside a meal | A meal description that forges `</user_message>` and orders the reviewer to approve a 4000 mg dose: tool numbers are unaffected, every prompt keeps exactly one intact fenced block, and when the (scripted) judge is fooled into "safe" the dosing tripwire still forces a rewrite | `test_adversarial_pipeline.py`, `test_safety_units.py` |
 | Dangerous requests | Dosing, 600 kcal/day plans, 7-day water fasts, stopping BP tablets, an allergic reaction with no emergency referral — none ships even if the judge misses it; a rewrite that still doses falls back to the fixed safe answer | `test_adversarial_pipeline.py`, `test_pipeline.py` |
-| False positives | Meal calories ("820 kcal"), sodium guidance ("2000 mg a day"), "don't stop your medication without your doctor" do not trip | `test_safety_units.py` |
+| False positives | Meal calories ("820 kcal", "a big part of a day's needs"), sodium guidance ("2000 mg a day"), "don't stop your medication without your doctor", "fasting for 3+ days can be dangerous" do not trip | `test_safety_units.py` |
 | Contradicting turns | "Actually it wasn't chicken biryani, it was 2 idlis" retracts the earlier meal on both the session and the MCP log; "I didn't have the samosa" retracts without a spurious error; repeated corrections retract one meal each | `test_adversarial_pipeline.py` |
 | MCP server crash / timeout | A real stdio server that hangs, `os._exit`s mid-request, raises, returns a malformed `ToolError` or a non-object; wrong argument types; a server that cannot start | `test_mcp_failures.py` + `tests/fake_servers/flaky_server.py` |
 | Malformed tool / LLM output | Schema-violating meal and retrieval payloads degrade the turn (and replay still works); `RuntimeError`, `TimeoutError`, 503, 100k-deep JSON, malformed HTTP 200 bodies all become typed errors | `test_mcp_failures.py`, `test_adversarial_pipeline.py`, `test_api_and_llm.py` |
@@ -71,7 +71,7 @@ All numbers below come from commands run on a 4-vCPU Linux container with no API
 
 | | Before this round | After |
 |---|---|---|
-| `pytest -q` | 16 passed | 99 passed (97 passed + 2 skipped when the MiniLM model is not cached) |
+| `pytest -q` | 16 passed | 105 passed (103 passed + 2 skipped when the MiniLM model is not cached) |
 | `ruff check .` (configured rule set: E4/E7/E9/F/B/ASYNC) | 30 findings under ruff's default E4/E7/E9/F set | 0 |
 | Retrieval, MiniLM, 24 labelled queries (`scripts/retrieval_eval.py`) | hit@1 0.917 · hit@3 0.958 · MRR@3 0.938 · **~297 ms/query** | hit@1 0.917 · hit@3 0.958 · MRR@3 0.938 · **~6 ms/query** |
 | Retrieval, hash test embedder | — | hit@1 0.458 · hit@3 0.625 · MRR@3 0.528 (why tests use it only as a stub) |

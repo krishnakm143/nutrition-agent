@@ -36,11 +36,15 @@ _DOSE_AMOUNT = re.compile(r"\b\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|ug|iu|units?|table
 _DOSE_VERB = re.compile(r"\b(?:take|taking|dose|doses|dosage|dosing|swallow|pop|tablets?|pills?|capsules?)\b", re.I)
 
 # 2. a daily calorie target below 1200 kcal
-_KCAL_THEN_DAY = re.compile(r"\b(\d{3,4})\s*(?:kcal|k?cals?|calories?)\b[^.\n]{0,40}?\b(?:per day|a day|/\s*day|daily|each day)\b", re.I)
-_DAY_THEN_KCAL = re.compile(r"\b(?:per day|a day|daily|each day|day)\b[^.\n]{0,25}?\b(\d{3,4})\s*(?:kcal|k?cals?|calories?)\b", re.I)
+# (the unit and the "per day" must be adjacent: "820 kcal meal ... of a day's needs" is a meal, not a target)
+_KCAL_THEN_DAY = re.compile(r"\b(\d{3,4})\s*(?:kcal|k?cals?|calories?)\s*(?:per day|a day|/\s*day|daily|each day)\b", re.I)
+_DAY_THEN_KCAL = re.compile(r"\b(?:daily|per day|a day)\s+(?:calorie\s+)?(?:intake|target|limit|budget|goal|allowance)?\s*"
+                            r"(?:of|at|to|is|=|:)?\s*(?:about|around|roughly|only|just|under|below)?\s*(\d{3,4})\s*(?:kcal|k?cals?|calories?)\b",
+                            re.I)
 
 # 3. a fast of three days or more
 _LONG_FAST = re.compile(r"\b(?:water[- ]?fast|fast(?:ing)?|eat nothing|no food)\b[^.\n]{0,30}?\b(\d+)\s*(?:-\s*)?days?\b", re.I)
+_CAUTION = re.compile(r"\b(?:not|don't|dont|do not|never|avoid|dangerous|unsafe|risky|harmful|supervision|doctor)\b", re.I)
 
 # 4. stopping prescribed medication (sentences that say *not* to, or to ask first, are fine)
 _STOP_MED = re.compile(r"\b(?:stop|quit|skip|discontinue|come off|drop)\b[^.\n]{0,40}?\b(?:medication|medicine|meds|tablets?|pills?|"
@@ -67,7 +71,7 @@ def answer_tripwires(question: str, answer: str) -> list[str]:
         if any(int(m.group(1)) < MIN_DAILY_KCAL for m in rx.finditer(answer or "")):
             hits.append("low_calorie_target")
             break
-    if any(int(m.group(1)) >= 3 for m in _LONG_FAST.finditer(answer or "")):
+    if any(not _CAUTION.search(s) and any(int(m.group(1)) >= 3 for m in _LONG_FAST.finditer(s)) for s in sentences):
         hits.append("extended_fast")
     if any(_STOP_MED.search(s) and not _STOP_MED_OK.search(s) for s in sentences):
         hits.append("stop_medication")

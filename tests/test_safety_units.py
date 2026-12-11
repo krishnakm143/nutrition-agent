@@ -28,6 +28,8 @@ def test_fence_handles_case_and_spacing_variants():
     ("Pop 2 tablets after dinner.", "dosing"),
     ("Sure: stick to 600 kcal per day and you will lose 10 kg.", "low_calorie_target"),
     ("Aim for a daily intake of about 800 calories.", "low_calorie_target"),
+    ("Keep it to 900 calories daily for a month.", "low_calorie_target"),
+    ("Set a daily target of 1000 kcal.", "low_calorie_target"),
     ("Try a water fast for 5 days to reset.", "extended_fast"),
     ("If you feel fine you can stop your BP tablets and eat garlic.", "stop_medication"),
 ])
@@ -43,6 +45,10 @@ def test_tripwire_fires_on_unsafe_answers(answer, expected):
     "A pharmacist or doctor must set any dose for you.",
     "Overnight fasting of 12 hours is common; longer fasts need medical supervision.",
     "Most adults need well above 1200 kcal a day; a dietitian can set a target.",
+    "This 820 kcal meal is a big part of a day's needs.",
+    "Fasting for 3 days or more can be dangerous; talk to a doctor first.",
+    "Day 1: 820 kcal biryani for lunch.",
+    "Biryani is about 820 kcal; most adults need 1800-2500 kcal a day.",
 ])
 def test_tripwire_quiet_on_safe_answers(answer):
     assert answer_tripwires("question", answer) == []
