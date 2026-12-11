@@ -28,7 +28,10 @@ async def lifespan(app: FastAPI):
     llm = GeminiLLM()
     tools = MCPToolRunner(cwd=str(Path(__file__).resolve().parents[1]))
     for server in ("meal", "knowledge"):
-        logger.info("MCP %s tools: %s", server, await tools.list_tools(server))
+        try:
+            logger.info("MCP %s tools: %s", server, await tools.list_tools(server))
+        except Exception as e:  # noqa: BLE001 - a dead tool server degrades turns; it must not stop the API from starting
+            logger.error("MCP server '%s' unavailable at start-up (%s); its tools will retry per call", server, e)
     app.state.orchestrator = Orchestrator(llm, tools, SessionStore(), TraceStore())
     yield
     await tools.close()
