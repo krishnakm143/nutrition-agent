@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: lint + tests (py${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    env:
+      CHROMA_EMBEDDINGS: hash        # offline deterministic embedder; no model download, no API key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check .
+      - name: Tests (scripted LLM, real MCP stdio servers)
+        run: pytest -q
+      - name: Retrieval eval smoke (hash embedder)
+        run: python scripts/retrieval_eval.py --embedder hash --min-hit3 0.6
+
+  retrieval-eval:
+    name: retrieval eval (MiniLM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e ".[dev]"
+      - name: Cache MiniLM ONNX model (~80 MB)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/chroma/onnx_models
+          key: chroma-onnx-all-MiniLM-L6-v2-v1
+      - name: Retrieval eval (all-MiniLM-L6-v2, no LLM)
+        run: python scripts/retrieval_eval.py --embedder minilm --min-hit3 0.9
+      - name: Embedder equivalence test
+        run: pytest -q tests/test_rag_embedder.py
