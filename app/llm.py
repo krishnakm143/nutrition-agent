@@ -47,7 +47,8 @@ class GeminiLLM:
     """JSON-mode completions. `purpose` is only for tracing/mocking."""
 
     def __init__(self, api_key: str | None = None, model: str | None = None, timeout_s: float = 25.0,
-                 max_attempts: int = 3, thinking_budget: int = 0):
+                 max_attempts: int = 3, thinking_budget: int = 0, thinking_level: str | None = None,
+                 transport: httpx.AsyncBaseTransport | None = None):
         # Primary key + optional fallbacks (GEMINI_API_KEYS="k1,k2"): a 429 quota
         # error on one key fails over to the next instead of failing the turn.
         keys = [k.strip() for k in (api_key or os.getenv("GEMINI_API_KEY", "")).split(",") if k.strip()]
@@ -61,8 +62,20 @@ class GeminiLLM:
         self.timeout_s = timeout_s
         self.max_attempts = max_attempts
         self.thinking_budget = thinking_budget
+        self.thinking_level = thinking_level if thinking_level is not None else os.getenv("GEMINI_THINKING_LEVEL", "").strip() or None
         self._client = httpx.AsyncClient(base_url=GEMINI_BASE, timeout=httpx.Timeout(timeout_s, connect=5.0),
-                                         headers={"Content-Type": "application/json"})
+                                         headers={"Content-Type": "application/json"}, transport=transport)
+
+    def thinking_config(self) -> dict[str, Any] | None:
+        """Gemini 2.x takes `thinkingBudget` (0 = off). Gemini 3+ uses `thinkingLevel`
+        instead (thinking cannot be fully disabled there, and sending a budget of 0
+        is not the documented control), so for those models only an explicit
+        GEMINI_THINKING_LEVEL is sent and otherwise the model default applies."""
+        if self.model.startswith("gemini-2"):
+            return {"thinkingBudget": self.thinking_budget}
+        if self.thinking_level:
+            return {"thinkingLevel": self.thinking_level}
+        return None
 
     def _rotate_key(self) -> bool:
         if self._key_index + 1 >= len(self.keys):
@@ -76,15 +89,18 @@ class GeminiLLM:
         await self._client.aclose()
 
     async def complete_json(self, purpose: str, system: str, user: str, temperature: float = 0.0) -> LLMResult:
+        generation: dict[str, Any] = {
+            "temperature": temperature,
+            "maxOutputTokens": 1024,
+            "responseMimeType": "application/json",
+        }
+        thinking = self.thinking_config()
+        if thinking:
+            generation["thinkingConfig"] = thinking
         payload: dict[str, Any] = {
             "systemInstruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": [{"text": user}]}],
-            "generationConfig": {
-                "temperature": temperature,
-                "maxOutputTokens": 1024,
-                "responseMimeType": "application/json",
-                "thinkingConfig": {"thinkingBudget": self.thinking_budget},
-            },
+            "generationConfig": generation,
         }
         last: Exception | None = None
         for attempt in range(1, self.max_attempts + 1):
@@ -99,12 +115,18 @@ class GeminiLLM:
                 continue
             latency = int((time.perf_counter() - t0) * 1000)
             if resp.status_code == 200:
-                data = resp.json()
-                text = "".join(
-                    p.get("text", "") for c in data.get("candidates", []) for p in (c.get("content") or {}).get("parts", [])
-                    if not p.get("thought")
-                ).strip()
-                usage = data.get("usageMetadata", {})
+                try:
+                    data = resp.json()
+                    text = "".join(
+                        p.get("text", "") for c in data.get("candidates") or [] for p in (c.get("content") or {}).get("parts") or []
+                        if not p.get("thought")
+                    ).strip()
+                    usage = data.get("usageMetadata") or {}
+                except (ValueError, AttributeError, TypeError) as e:   # a 200 with a body that is not the documented shape
+                    last = LLMError(f"{purpose}: malformed 200 response: {e}", 200, retryable=True)
+                    logger.warning("LLM %s attempt %d: %s", purpose, attempt, last)
+                    await asyncio.sleep(0.5 * attempt)
+                    continue
                 return LLMResult(text, usage.get("promptTokenCount", 0), usage.get("candidatesTokenCount", 0), latency, self.model)
             retryable = resp.status_code in (429, 500, 502, 503, 504)
             last = LLMError(f"{purpose}: HTTP {resp.status_code}: {resp.text[:200]}", resp.status_code, retryable)
