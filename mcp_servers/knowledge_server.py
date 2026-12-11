@@ -35,6 +35,8 @@ def retrieve_knowledge(query: str, top_k: int = 3) -> dict:
         return ToolError(tool="retrieve_knowledge", code="invalid_input", message="query must be a non-empty string").model_dump()
     if not isinstance(top_k, int) or not 1 <= top_k <= 10:
         return ToolError(tool="retrieve_knowledge", code="invalid_input", message="top_k must be 1..10").model_dump()
+    if len(query) > 8000:
+        return ToolError(tool="retrieve_knowledge", code="invalid_input", message="query longer than 8000 characters").model_dump()
     try:
         return _get_kb().query(query, top_k).model_dump()
     except Exception as e:  # index unavailable etc. — structured, retryable

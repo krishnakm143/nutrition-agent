@@ -115,7 +115,7 @@ async def test_tool_input_validation_returns_tool_error(tools):
     assert rec.ok is False and rec.tool_error.code == "invalid_input"
     rec = await tools.call("meal", "log_meal", {"session_id": "x", "meal_analysis": {"meal_name": "bad"}})
     assert rec.ok is False and rec.tool_error.code == "schema"
-    assert set(await tools.list_tools("meal")) == {"analyze_meal", "log_meal"}
+    assert set(await tools.list_tools("meal")) == {"analyze_meal", "log_meal", "retract_meal"}
     assert await tools.list_tools("knowledge") == ["retrieve_knowledge"]
 
 
