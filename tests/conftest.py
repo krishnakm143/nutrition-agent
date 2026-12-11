@@ -3,7 +3,6 @@ servers (meal tools are table-based; knowledge server uses the offline hash
 embedder), temp trace dir."""
 from __future__ import annotations
 
-import json
 import os
 import sys
 import tempfile

@@ -8,3 +8,5 @@ data/traces/*.jsonl
 scratch/
 report/
 10%
+*.egg-info/
+.ruff_cache/

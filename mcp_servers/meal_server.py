@@ -3,8 +3,6 @@
 an exception. Run: python -m mcp_servers.meal_server"""
 from __future__ import annotations
 
-import json
-import os
 import re
 import sys
 from pathlib import Path
@@ -77,7 +75,10 @@ def _analyze(meal_text: str) -> MealAnalysis | None:
     obs: list[str] = []
     for name, qty in items:
         k, pr, cb, ft, o = FOOD_TABLE[name]
-        kcal += k * qty; p += pr * qty; c += cb * qty; f += ft * qty
+        kcal += k * qty
+        p += pr * qty
+        c += cb * qty
+        f += ft * qty
         for x in o:
             if x not in obs:
                 obs.append(x)

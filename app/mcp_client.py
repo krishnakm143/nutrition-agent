@@ -69,8 +69,9 @@ class MCPToolRunner:
         try:
             await asyncio.wait_for(ready.wait(), timeout=self.init_timeout_s)
         except asyncio.TimeoutError:
-            stop.set(); task.cancel()
-            raise RuntimeError(f"MCP server '{server}' did not initialise within {self.init_timeout_s}s")
+            stop.set()
+            task.cancel()
+            raise RuntimeError(f"MCP server '{server}' did not initialise within {self.init_timeout_s}s") from None
         if "error" in holder:
             raise RuntimeError(f"MCP server '{server}' failed to start: {holder['error']!r}")
         self._conns[server] = (task, stop)

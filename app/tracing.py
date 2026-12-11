@@ -55,7 +55,7 @@ class TraceStore:
         p = self.path(session_id)
         if not p.exists():
             return []
-        return [ReplayTrace.model_validate_json(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()]
+        return [ReplayTrace.model_validate_json(line) for line in p.read_text(encoding="utf-8").splitlines() if line.strip()]
 
     def _export(self, trace: ReplayTrace) -> None:
         if not self._langsmith:

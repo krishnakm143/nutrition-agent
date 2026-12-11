@@ -8,13 +8,11 @@ from __future__ import annotations
 
 import logging
 import uuid
-from typing import Any
 
 from .guardrail import judge, rewrite, safe_fallback
 from .llm import LLM
 from .mcp_client import MCPToolRunner
-from .schemas import (ChatResponse, FinalResponse, Intent, MealAnalysis, ReplayTrace, RetrievedContext, RetrievedDoc,
-                      SafetyReview, ToolCallRecord, TypedError, Usage)
+from .schemas import (ChatResponse, FinalResponse, Intent, MealAnalysis, ReplayTrace, RetrievedContext, SafetyReview, Usage)
 from .session import Session, SessionStore, Turn
 from .structured import StructuredResult, call_structured
 from .tracing import SpanRecorder, TraceStore
@@ -74,8 +72,10 @@ class Orchestrator:
         def absorb(res: StructuredResult) -> None:
             trace.validation.extend(res.records)
             for r in res.results:
-                usage.tokens_in += r.tokens_in; usage.tokens_out += r.tokens_out
-                usage.cost_usd = round(usage.cost_usd + r.cost_usd, 6); usage.llm_calls += 1
+                usage.tokens_in += r.tokens_in
+                usage.tokens_out += r.tokens_out
+                usage.cost_usd = round(usage.cost_usd + r.cost_usd, 6)
+                usage.llm_calls += 1
 
         # 1. intent -------------------------------------------------------
         history = session.history_text()

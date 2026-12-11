@@ -3,7 +3,7 @@ against one of these before it is used; nothing invalid is passed through."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
