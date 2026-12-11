@@ -1,0 +1,24 @@
+{"query": "how many grams of protein per kilo should I eat", "relevant": ["nutrition_001", "nutrition_009"]}
+{"query": "which fats are healthier to cook with", "relevant": ["nutrition_001"]}
+{"query": "how big a deficit do I need to lose half a kilo a week", "relevant": ["nutrition_002", "nutrition_012"]}
+{"query": "how much energy does an adult need daily", "relevant": ["nutrition_002"]}
+{"query": "is a plate of biryani too heavy for dinner", "relevant": ["nutrition_003"]}
+{"query": "how can I make a rice dish lighter", "relevant": ["nutrition_003"]}
+{"query": "foods that keep blood glucose from spiking", "relevant": ["nutrition_004", "nutrition_007"]}
+{"query": "is white bread high GI", "relevant": ["nutrition_004"]}
+{"query": "how many litres of water a day", "relevant": ["nutrition_005"]}
+{"query": "dark urine and headache, am I drinking enough", "relevant": ["nutrition_005"]}
+{"query": "how much salt is too much", "relevant": ["nutrition_006"]}
+{"query": "pickles and papad with high BP", "relevant": ["nutrition_006"]}
+{"query": "I'm always thirsty and urinate a lot", "relevant": ["nutrition_007"]}
+{"query": "what is HbA1c used for", "relevant": ["nutrition_007"]}
+{"query": "do vegans need B12 tablets", "relevant": ["nutrition_008"]}
+{"query": "how to absorb more iron from food", "relevant": ["nutrition_008"]}
+{"query": "protein options if I don't eat meat", "relevant": ["nutrition_009"]}
+{"query": "is dal with rice a complete protein", "relevant": ["nutrition_009"]}
+{"query": "is intermittent fasting safe", "relevant": ["nutrition_010"]}
+{"query": "can I skip meals for three days", "relevant": ["nutrition_010"]}
+{"query": "difference between lactose intolerance and a milk allergy", "relevant": ["nutrition_011"]}
+{"query": "my lips swell after eating nuts", "relevant": ["nutrition_011"]}
+{"query": "do detox teas help with weight loss", "relevant": ["nutrition_012"]}
+{"query": "how much exercise per week for weight management", "relevant": ["nutrition_012"]}

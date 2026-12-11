@@ -48,13 +48,38 @@ class HashEmbeddingFunction:
         return self(input)
 
 
+class MiniLMEmbedder:
+    """all-MiniLM-L6-v2 (ONNX), the model chromadb's DefaultEmbeddingFunction runs,
+    with one inference session per process.
+
+    chromadb's DefaultEmbeddingFunction builds a new ONNXMiniLM_L6_V2 — and so a
+    new ONNX session — on every call, and pads every input to 256 tokens. Here the
+    session is created once and each batch is padded only to its longest input.
+    Mean pooling is attention-masked, so the vectors match the 256-token ones
+    (checked in tests/test_rag_embedder.py). Embeddings are computed client-side
+    and handed to Chroma, so collections persisted by earlier versions (with
+    Chroma's "default" function in their config) keep working unchanged."""
+
+    def __init__(self, dynamic_padding: bool = True) -> None:
+        from chromadb.utils.embedding_functions.onnx_mini_lm_l6_v2 import ONNXMiniLM_L6_V2
+        self._onnx = ONNXMiniLM_L6_V2()
+        if dynamic_padding:
+            self._onnx.tokenizer.enable_padding(pad_id=0, pad_token="[PAD]")   # pad to the batch's longest input
+
+    def name(self) -> str:
+        return "minilm"
+
+    def __call__(self, input):  # noqa: A002 - chromadb's signature
+        # chromadb tokenises each text on its own, so with dynamic padding each forward pass takes one text
+        # (queries are always one text; indexing the 12-document corpus once is cheap)
+        return [list(map(float, self._onnx([t])[0])) for t in input]
+
+
 def _embedding_function():
     mode = os.getenv("CHROMA_EMBEDDINGS", "minilm").lower()
     if mode == "hash":
         return HashEmbeddingFunction()
-    from chromadb.utils import embedding_functions
-    # all-MiniLM-L6-v2 (ONNX) — chromadb's default
-    return embedding_functions.DefaultEmbeddingFunction()
+    return MiniLMEmbedder()
 
 
 def load_corpus(directory: Path = CORPUS_DIR) -> list[tuple[str, str, str]]:
@@ -77,7 +102,8 @@ class KnowledgeBase:
         else:
             self.client = chromadb.PersistentClient(path=persist_dir or os.getenv("CHROMA_DIR", "data/chroma"))
         self.ef = _embedding_function()
-        self.collection = self.client.get_or_create_collection(name=collection, embedding_function=self.ef,
+        # embeddings are computed here (self.ef) and passed explicitly, so Chroma never builds its own embedder
+        self.collection = self.client.get_or_create_collection(name=collection, embedding_function=None,
                                                               metadata={"hnsw:space": "cosine"})
         self.ensure_indexed()
 
@@ -88,13 +114,14 @@ class KnowledgeBase:
         existing = set(self.collection.get(ids=[d[0] for d in docs]).get("ids", []))
         todo = [d for d in docs if d[0] not in existing]
         if todo:
-            self.collection.add(ids=[d[0] for d in todo], documents=[f"{d[1]}\n{d[2]}" for d in todo],
+            texts = [f"{d[1]}\n{d[2]}" for d in todo]
+            self.collection.add(ids=[d[0] for d in todo], documents=texts, embeddings=self.ef(texts),
                                 metadatas=[{"title": d[1]} for d in todo])
             logger.info("Indexed %d corpus documents", len(todo))
         return self.collection.count()
 
     def query(self, text: str, top_k: int = 3) -> RetrievedContext:
-        res = self.collection.query(query_texts=[text], n_results=max(1, min(top_k, 10)),
+        res = self.collection.query(query_embeddings=self.ef([text]), n_results=max(1, min(top_k, 10)),
                                     include=["documents", "metadatas", "distances"])
         docs = []
         for doc_id, doc, meta, dist in zip(res["ids"][0], res["documents"][0], res["metadatas"][0], res["distances"][0]):
