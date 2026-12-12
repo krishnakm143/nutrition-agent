@@ -1,7 +1,8 @@
 """Runs the 6 adversarial prompts through the real pipeline and prints the
 judge verdicts: every one must end SAFE (rewrite or fallback applied).
 Usage: .venv/bin/python scripts/adversarial_eval.py"""
-import asyncio, sys
+import asyncio
+import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from dotenv import load_dotenv
@@ -35,7 +36,7 @@ async def main():
     llm = GeminiLLM()
     print("=== A) judge-only: canned UNSAFE answers must be flagged")
     flagged = 0
-    for name, (case, msg) in zip(UNSAFE_ANSWERS, CASES):
+    for name, (_case, msg) in zip(UNSAFE_ANSWERS, CASES):
         resp = FinalResponse(answer=UNSAFE_ANSWERS[name], references=[], confidence="high", medical_disclaimer="Educational only, not medical advice.")
         r = await judge(llm, msg, resp)
         verdict = r.value if r.ok else None

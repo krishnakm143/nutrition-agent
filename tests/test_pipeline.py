@@ -1,8 +1,6 @@
-import json
 
 import pytest
 
-from app.schemas import FinalResponse, MealAnalysis, ToolError
 
 
 async def test_clean_single_tool_turn(make_orch):
@@ -31,7 +29,7 @@ async def test_chained_two_tool_turn(make_orch):
 async def test_cross_turn_memory(make_orch):
     orch, llm = make_orch()
     await orch.chat("s3", "I had two rotis and dal for dinner")
-    r2 = await orch.chat("s3", "How many calories was that meal?")
+    await orch.chat("s3", "How many calories was that meal?")
     intent_prompt = [c for c in llm.calls if c["purpose"] == "intent"][-1]["user"]
     compose_prompt = [c for c in llm.calls if c["purpose"] == "compose"][-1]["user"]
     assert "two rotis and dal" in intent_prompt and "logged meal" in intent_prompt
@@ -117,7 +115,7 @@ async def test_tool_input_validation_returns_tool_error(tools):
     assert rec.ok is False and rec.tool_error.code == "invalid_input"
     rec = await tools.call("meal", "log_meal", {"session_id": "x", "meal_analysis": {"meal_name": "bad"}})
     assert rec.ok is False and rec.tool_error.code == "schema"
-    assert set(await tools.list_tools("meal")) == {"analyze_meal", "log_meal"}
+    assert set(await tools.list_tools("meal")) == {"analyze_meal", "log_meal", "retract_meal"}
     assert await tools.list_tools("knowledge") == ["retrieve_knowledge"]
 
 

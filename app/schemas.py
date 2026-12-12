@@ -3,7 +3,7 @@ against one of these before it is used; nothing invalid is passed through."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -14,6 +14,8 @@ class Intent(BaseModel):
     intent: list[IntentName] = Field(min_length=1, max_length=2)
     confidence: float = Field(ge=0.0, le=1.0)
     requires_rag: bool
+    # true when this message takes back / corrects the meal logged earlier ("actually it wasn't biryani, it was idli")
+    corrects_previous_meal: bool = False
 
     @field_validator("intent")
     @classmethod
@@ -122,6 +124,9 @@ class ReplayTrace(BaseModel):
     rewrite_applied: bool = False
     rewrite_review: SafetyReview | None = None
     degraded: list[str] = Field(default_factory=list)
+    tripwires: list[str] = Field(default_factory=list)
+    meal_analysis: MealAnalysis | None = None
+    retracted_meal: MealAnalysis | None = None
     final_response: FinalResponse | None = None
     typed_error: TypedError | None = None
     usage: Usage = Field(default_factory=Usage)
@@ -130,8 +135,17 @@ class ReplayTrace(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    session_id: str = Field(min_length=1, max_length=128)
+    # restricted charset: session ids become trace file names, and two ids must never map to the same file
+    session_id: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.:@-]+$")
     message: str = Field(min_length=1, max_length=4000)
+
+    @field_validator("message")
+    @classmethod
+    def _not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("message must not be blank")
+        return v
 
 
 class ChatResponse(BaseModel):
@@ -140,6 +154,7 @@ class ChatResponse(BaseModel):
     trace_id: str
     intent: Intent | None
     meal_analysis: MealAnalysis | None = None
+    retracted_meal: MealAnalysis | None = None
     response: FinalResponse | None = None
     error: TypedError | None = None
     degraded: list[str] = Field(default_factory=list)

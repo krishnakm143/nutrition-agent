@@ -3,7 +3,6 @@ servers (meal tools are table-based; knowledge server uses the offline hash
 embedder), temp trace dir."""
 from __future__ import annotations
 
-import json
 import os
 import sys
 import tempfile
@@ -18,6 +17,7 @@ os.environ["CHROMA_MODE"] = "local"
 _tmp_chroma = tempfile.mkdtemp(prefix="chroma_test_")
 os.environ["CHROMA_DIR"] = _tmp_chroma
 os.environ.setdefault("GEMINI_API_KEY", "test-key")
+os.environ.setdefault("FASTMCP_LOG_LEVEL", "WARNING")      # keep the tool servers' per-request INFO lines out of test output
 
 from app.llm import ScriptedLLM  # noqa: E402
 from app.mcp_client import MCPToolRunner  # noqa: E402

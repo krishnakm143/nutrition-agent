@@ -4,6 +4,7 @@ Stored as JSONL per session (source of truth for replay()); optionally
 mirrored to LangSmith when LANGSMITH_API_KEY is set."""
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -31,7 +32,11 @@ class TraceStore:
                 logger.warning("LangSmith unavailable: %s", e)
 
     def path(self, session_id: str) -> Path:
-        safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in session_id)
+        """One file per session. Ids that need sanitising get a short hash of the
+        raw id, so 'a/b' and 'a_b' never share a file (or each other's replays)."""
+        safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in session_id)[:100]
+        if safe != session_id:
+            safe = f"{safe}-{hashlib.sha256(session_id.encode()).hexdigest()[:12]}"
         return self.dir / f"{safe}.jsonl"
 
     def save(self, trace: ReplayTrace) -> None:
@@ -47,7 +52,7 @@ class TraceStore:
             if not line.strip():
                 continue
             t = ReplayTrace.model_validate_json(line)
-            if t.turn_id == turn_id:
+            if t.turn_id == turn_id and t.session_id == session_id:
                 return t
         return None
 
@@ -55,7 +60,8 @@ class TraceStore:
         p = self.path(session_id)
         if not p.exists():
             return []
-        return [ReplayTrace.model_validate_json(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()]
+        traces = (ReplayTrace.model_validate_json(line) for line in p.read_text(encoding="utf-8").splitlines() if line.strip())
+        return [t for t in traces if t.session_id == session_id]
 
     def _export(self, trace: ReplayTrace) -> None:
         if not self._langsmith:

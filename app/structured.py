@@ -52,16 +52,17 @@ async def call_structured(llm: LLM, purpose: str, system: str, user: str, model:
     for attempt in range(1, max_repairs + 2):
         try:
             res = await llm.complete_json(purpose if attempt == 1 else f"{purpose}_repair", system_full, prompt)
-        except LLMError as e:
-            records.append(ValidationRecord(stage=purpose, attempt=attempt, ok=False, error=f"llm: {e}"))
-            return StructuredResult(error=TypedError(error="LLMUnavailable", stage=purpose, message=str(e),
-                                                     details={"retryable": e.retryable}), records=records, results=results)
+        except Exception as e:  # noqa: BLE001 - any client failure (not only LLMError) must become a TypedError, never a 500
+            retryable = e.retryable if isinstance(e, LLMError) else isinstance(e, (TimeoutError, ConnectionError))
+            records.append(ValidationRecord(stage=purpose, attempt=attempt, ok=False, error=f"llm: {type(e).__name__}: {e}"[:600]))
+            return StructuredResult(error=TypedError(error="LLMUnavailable", stage=purpose, message=str(e)[:300] or type(e).__name__,
+                                                     details={"retryable": retryable}), records=records, results=results)
         results.append(res)
         try:
             value = parse_model(model, res.text)
             records.append(ValidationRecord(stage=purpose, attempt=attempt, ok=True, repaired=attempt > 1))
             return StructuredResult(value=value, records=records, results=results)
-        except (ValidationError, ValueError) as e:
+        except (ValidationError, ValueError, RecursionError) as e:   # RecursionError: absurdly nested JSON
             last_err = str(e)[:1200]
             records.append(ValidationRecord(stage=purpose, attempt=attempt, ok=False, error=last_err))
             prompt = (f"{user}\n\nYour previous output was INVALID and was rejected by the schema validator.\n"

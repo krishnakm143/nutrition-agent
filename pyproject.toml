@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nutrition-agent"
+version = "1.1.0"
+description = "Multi-turn meal logging + nutrition Q&A agent: FastAPI, MCP tool servers, ChromaDB RAG, structured output with repair, LLM-as-judge guardrail (Gemini)."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "httpx>=0.27",
+    "pydantic>=2.7",
+    "python-dotenv>=1.0",
+    "mcp>=1.2,<2",
+    "chromadb>=0.5",
+    "langsmith>=0.1",
+    "numpy",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2",
+    "pytest-asyncio>=0.23",
+    "ruff>=0.6",
+]
+
+[tool.setuptools]
+packages = ["app", "mcp_servers"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py311"
+extend-exclude = ["data"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B", "ASYNC"]
+ignore = [
+    "B905",      # zip() strict= — lengths are guaranteed equal by chroma's response shape
+    "ASYNC240",  # small local trace/corpus files; sync pathlib calls are intentional
+]
+
+[tool.ruff.lint.per-file-ignores]
+# these entry points put the repo root on sys.path / load .env before importing app modules
+"mcp_servers/*.py" = ["E402"]
+"scripts/*.py" = ["E402"]
+"app/main.py" = ["E402"]
